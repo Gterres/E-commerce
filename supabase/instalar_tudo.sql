@@ -1,0 +1,435 @@
+-- Arquivo único para colar no SQL Editor do Supabase (gerado a partir de supabase/migrations)
+
+-- >>> supabase/migrations/20261214000001_base.sql
+-- =====================================================================
+-- Sistema de Controle de E-commerce Customic — estrutura base
+-- Contas e níveis de acesso, uploads, canais e regras de negócio
+-- =====================================================================
+
+-- ---------- Níveis de acesso ----------
+create type public.papel_usuario as enum ('admin', 'editor', 'visualizador');
+
+create table public.perfis (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  nome       text,
+  email      text,
+  papel      public.papel_usuario not null default 'visualizador',
+  ativo      boolean not null default true,
+  criado_em  timestamptz not null default now()
+);
+comment on table public.perfis is 'Um perfil por usuário. admin: tudo; editor: sobe planilhas e altera dados; visualizador: só consulta.';
+
+-- Papel do usuário logado (security definer evita recursão nas policies)
+create or replace function public.meu_papel()
+returns public.papel_usuario
+language sql stable security definer set search_path = public as $$
+  select papel from public.perfis where id = auth.uid() and ativo
+$$;
+
+create or replace function public.pode_editar()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.meu_papel() in ('admin', 'editor'), false)
+$$;
+
+create or replace function public.eh_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.meu_papel() = 'admin', false)
+$$;
+
+-- Cria o perfil automaticamente quando alguém é convidado/cadastrado.
+-- O primeiro usuário do sistema vira admin; os demais entram como visualizador.
+create or replace function public.criar_perfil_novo_usuario()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.perfis (id, email, nome, papel)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'nome', split_part(new.email, '@', 1)),
+    (case when exists (select 1 from public.perfis) then 'visualizador' else 'admin' end)::public.papel_usuario
+  );
+  return new;
+end $$;
+
+create trigger ao_criar_usuario
+  after insert on auth.users
+  for each row execute function public.criar_perfil_novo_usuario();
+
+-- ---------- Canais de venda ----------
+create table public.canais (
+  nome   text primary key,
+  ativo  boolean not null default true,
+  ordem  int not null default 100
+);
+
+-- Como o nome da loja vem do Bling -> canal no sistema (regras confirmadas em 14/12/2026)
+create table public.mapa_lojas_bling (
+  loja_bling        text not null,
+  razao_social_like text not null default '%',   -- filtro opcional por empresa emissora
+  canal             text not null references public.canais (nome),
+  prioridade        int  not null default 100,   -- menor = avaliado primeiro
+  primary key (loja_bling, razao_social_like)
+);
+
+insert into public.canais (nome, ordem) values
+  ('MERCADO LIVRE - Customic', 10),
+  ('FULL', 20),
+  ('SITE CUSTOMIC', 30),
+  ('Mercado Livre - Pikki', 40),
+  ('Mercado Livre - Popsockets', 45),
+  ('AMAZON', 50),
+  ('Amazon FBA Classic (Fulfillment)', 60),
+  ('MAGALU', 70),
+  ('TikTok Customic', 80);
+
+insert into public.mapa_lojas_bling (loja_bling, razao_social_like, canal, prioridade) values
+  ('MERCADO LIVRE - Customic', '%EIRELI%', 'FULL', 10),
+  ('MERCADO LIVRE - Customic', '%', 'MERCADO LIVRE - Customic', 100),
+  ('Convertr', '%', 'SITE CUSTOMIC', 100),
+  ('SITE CUSTOMIC', '%', 'SITE CUSTOMIC', 100),
+  ('FULL', '%', 'FULL', 100),
+  ('Amazon FBA Classic (Fulfillment) *USAR ESSA*', '%', 'Amazon FBA Classic (Fulfillment)', 100),
+  ('Amazon FBA Classic (Fulfillment)', '%', 'Amazon FBA Classic (Fulfillment)', 100),
+  ('AMAZON2', '%', 'AMAZON', 100),
+  ('AMAZON', '%', 'AMAZON', 100),
+  ('MAGALU3', '%', 'MAGALU', 100),
+  ('MAGALU', '%', 'MAGALU', 100),
+  ('Mercado Livre - Pikki', '%', 'Mercado Livre - Pikki', 100),
+  ('Mercado Livre - Popsockets', '%', 'Mercado Livre - Popsockets', 100),
+  ('TikTok Customic', '%', 'TikTok Customic', 100);
+
+-- ---------- Parâmetros de negócio ----------
+create table public.parametros (
+  chave      text primary key,
+  valor      numeric not null,
+  descricao  text
+);
+insert into public.parametros values
+  ('estoque_maximo_sku', 3, 'Saldo máximo por SKU no estoque de venda (Bling)'),
+  ('meses_venda_reposicao', 6, 'Só repõe SKU com venda nos últimos N meses');
+
+-- ---------- Registro de uploads ----------
+create type public.tipo_upload as enum ('vendas_bling', 'estoque_bling', 'estoque_microvix');
+
+create table public.uploads (
+  id                bigint generated always as identity primary key,
+  tipo              public.tipo_upload not null,
+  arquivo           text,
+  enviado_por       uuid references public.perfis (id) default auth.uid(),
+  enviado_em        timestamptz not null default now(),
+  data_referencia   date not null default current_date,
+  linhas_lidas      int,
+  linhas_importadas int,
+  linhas_removidas  jsonb,     -- ex.: {"Cancelada": 68, "Cliente AMAZON/PULZ": 138}
+  observacao        text
+);
+
+-- >>> supabase/migrations/20261214000002_dados.sql
+-- =====================================================================
+-- Tabelas de dados: vendas (notas do Bling), estoque Bling, estoque Microvix
+-- =====================================================================
+
+-- Uma linha por item de nota fiscal (já tratada pelas regras)
+create table public.vendas_itens (
+  numero            int     not null,
+  serie             text    not null,
+  codigo            text    not null,          -- SKU
+  data_emissao      timestamp not null,
+  situacao          text    not null,
+  loja_bling        text    not null,          -- nome original no Bling
+  canal             text    not null references public.canais (nome),
+  cliente           text,
+  uf                text,
+  descricao         text,
+  unidade           text,
+  preco_custo       numeric(14,2) default 0,
+  quantidade        numeric(14,3) not null default 0,
+  valor_unitario    numeric(14,2) default 0,
+  valor_total       numeric(14,2) not null default 0,
+  base_ipi          numeric(14,2) default 0,
+  ipi               numeric(14,2) not null default 0,
+  frete             numeric(14,2) not null default 0,
+  desconto          numeric(14,2) not null default 0,
+  total             numeric(14,2) generated always as (valor_total + ipi + frete - desconto) stored,
+  razao_social      text,
+  cnpj              text,
+  uf_unidade        text,
+  iss               numeric(14,2) default 0,
+  upload_id         bigint references public.uploads (id) on delete set null,
+  primary key (numero, serie, codigo)
+);
+create index on public.vendas_itens (data_emissao);
+create index on public.vendas_itens (canal, data_emissao);
+create index on public.vendas_itens (codigo);
+create index on public.vendas_itens (uf);
+
+-- Foto diária do saldo de venda no Bling
+create table public.estoque_bling (
+  data_referencia     date not null,
+  id                  bigint generated always as identity,
+  codigo              text,                    -- pode vir vazio no Bling
+  gtin                text,
+  produto             text not null,
+  unidade             text,
+  quantidade          numeric(14,3) not null default 0,
+  data_ultima_venda   date,
+  upload_id           bigint references public.uploads (id) on delete cascade,
+  primary key (data_referencia, id)
+);
+create index on public.estoque_bling (data_referencia, codigo);
+
+-- Foto diária do saldo do Microvix (de onde sai a reposição)
+create table public.estoque_microvix (
+  data_referencia  date not null,
+  codigo           text not null,
+  nome             text,
+  referencia       text,
+  tipo_produto     text,
+  empresa          text,
+  saldo            numeric(14,3) not null default 0,
+  upload_id        bigint references public.uploads (id) on delete cascade,
+  primary key (data_referencia, codigo)
+);
+
+-- >>> supabase/migrations/20261214000003_importacao.sql
+-- =====================================================================
+-- Funções de importação. O site lê a planilha e envia as linhas em JSON
+-- (chaves = nomes das colunas originais). As regras ficam aqui no banco.
+-- =====================================================================
+
+-- Converte "1.234,56" / "1234,56" / "1234.56" em numeric
+create or replace function public.num_br(t text)
+returns numeric language sql immutable as $$
+  select case
+    when t is null or btrim(t) in ('', '-') then 0
+    when t ~ ',' then replace(replace(btrim(t), '.', ''), ',', '.')::numeric
+    else btrim(t)::numeric
+  end
+$$;
+
+create or replace function public.canal_da_loja(p_loja text, p_razao text)
+returns text language sql stable as $$
+  select m.canal from public.mapa_lojas_bling m
+  where m.loja_bling = btrim(p_loja) and coalesce(p_razao, '') ilike m.razao_social_like
+  order by m.prioridade limit 1
+$$;
+
+-- ---------- Vendas (relatório de notas do Bling) ----------
+-- Regras: remove Cancelada, loja "-" e cliente com AMAZON/PULZ; mapeia loja -> canal;
+-- total = Valor total + IPI + Frete - Desconto. Reenvio da mesma nota substitui a anterior.
+create or replace function public.importar_vendas_bling(p_linhas jsonb, p_arquivo text default null)
+returns jsonb language plpgsql security invoker set search_path = public as $$
+declare
+  v_upload bigint;
+  v_lidas int := jsonb_array_length(p_linhas);
+  v_import int;
+  v_removidas jsonb;
+  v_sem_canal text[];
+begin
+  if not public.pode_editar() then
+    raise exception 'Sem permissão para importar dados';
+  end if;
+
+  create temp table _l on commit drop as
+  select
+    nullif(regexp_replace(r ->> 'Número', '\D', '', 'g'), '')::int            as numero,
+    btrim(r ->> 'Série')                                                    as serie,
+    btrim(r ->> 'Código')                                                   as codigo,
+    to_timestamp(btrim(r ->> 'Data de emissão'),
+      case when length(btrim(r ->> 'Data de emissão')) > 16
+           then 'DD/MM/YYYY HH24:MI:SS' else 'DD/MM/YYYY HH24:MI' end)::timestamp as data_emissao,
+    btrim(r ->> 'Situação')                                                 as situacao,
+    btrim(r ->> 'Nome da Loja')                                             as loja,
+    btrim(r ->> 'Nome')                                                     as cliente,
+    r ->> 'UF' as uf, r ->> 'Descrição' as descricao, r ->> 'Unidade' as unidade,
+    num_br(r ->> 'Preço de custo') as preco_custo, num_br(r ->> 'Quantidade') as quantidade,
+    num_br(r ->> 'Valor unitário') as valor_unitario, num_br(r ->> 'Valor total') as valor_total,
+    num_br(r ->> 'Base IPI') as base_ipi, num_br(r ->> 'IPI') as ipi,
+    num_br(r ->> 'Frete') as frete, num_br(r ->> 'Desconto') as desconto,
+    r ->> 'Razão Social' as razao_social, r ->> 'CNPJ' as cnpj,
+    r ->> 'UF - Unidade de Negócio' as uf_unidade, num_br(r ->> 'ISS') as iss,
+    case
+      when btrim(r ->> 'Situação') ilike 'cancelada'                 then 'Cancelada'
+      when coalesce(btrim(r ->> 'Nome da Loja'), '') in ('', '-')     then 'Loja "-"'
+      when (r ->> 'Nome') ~* '(amazon|pulz)'                          then 'Cliente AMAZON/PULZ'
+    end as motivo_remocao
+  from jsonb_array_elements(p_linhas) r;
+
+  select coalesce(jsonb_object_agg(motivo_remocao, n), '{}'::jsonb) into v_removidas
+  from (select motivo_remocao, count(*) n from _l where motivo_remocao is not null group by 1) x;
+
+  select array_agg(distinct loja) into v_sem_canal
+  from _l where motivo_remocao is null and public.canal_da_loja(loja, razao_social) is null;
+  if v_sem_canal is not null then
+    raise exception 'Loja(s) sem canal configurado: %. Cadastre em mapa_lojas_bling.', array_to_string(v_sem_canal, ', ');
+  end if;
+
+  insert into uploads (tipo, arquivo, linhas_lidas, linhas_removidas)
+  values ('vendas_bling', p_arquivo, v_lidas, v_removidas) returning id into v_upload;
+
+  -- Notas canceladas depois de importadas saem da base
+  delete from vendas_itens v using _l l
+  where l.motivo_remocao = 'Cancelada' and v.numero = l.numero and v.serie = l.serie;
+
+  insert into vendas_itens (numero, serie, codigo, data_emissao, situacao, loja_bling, canal, cliente, uf,
+    descricao, unidade, preco_custo, quantidade, valor_unitario, valor_total, base_ipi, ipi, frete, desconto,
+    razao_social, cnpj, uf_unidade, iss, upload_id)
+  select numero, serie, codigo, data_emissao, situacao, loja, canal_da_loja(loja, razao_social), cliente, uf,
+    descricao, unidade, preco_custo, quantidade, valor_unitario, valor_total, base_ipi, ipi, frete, desconto,
+    razao_social, cnpj, uf_unidade, iss, v_upload
+  from _l where motivo_remocao is null
+  on conflict (numero, serie, codigo) do update set
+    data_emissao = excluded.data_emissao, situacao = excluded.situacao, loja_bling = excluded.loja_bling,
+    canal = excluded.canal, cliente = excluded.cliente, uf = excluded.uf, descricao = excluded.descricao,
+    unidade = excluded.unidade, preco_custo = excluded.preco_custo, quantidade = excluded.quantidade,
+    valor_unitario = excluded.valor_unitario, valor_total = excluded.valor_total, base_ipi = excluded.base_ipi,
+    ipi = excluded.ipi, frete = excluded.frete, desconto = excluded.desconto, razao_social = excluded.razao_social,
+    cnpj = excluded.cnpj, uf_unidade = excluded.uf_unidade, iss = excluded.iss, upload_id = excluded.upload_id;
+  get diagnostics v_import = row_count;
+
+  update uploads set linhas_importadas = v_import,
+    data_referencia = coalesce((select max(data_emissao)::date from _l), current_date)
+  where id = v_upload;
+
+  return jsonb_build_object('upload_id', v_upload, 'lidas', v_lidas, 'importadas', v_import, 'removidas', v_removidas);
+end $$;
+
+-- ---------- Estoque Bling (CSV de saldo) ----------
+create or replace function public.importar_estoque_bling(p_linhas jsonb, p_data date default current_date, p_arquivo text default null)
+returns jsonb language plpgsql security invoker set search_path = public as $$
+declare v_upload bigint; v_n int;
+begin
+  if not public.pode_editar() then raise exception 'Sem permissão para importar dados'; end if;
+  delete from estoque_bling where data_referencia = p_data;   -- reenvio do dia substitui
+  insert into uploads (tipo, arquivo, data_referencia, linhas_lidas)
+  values ('estoque_bling', p_arquivo, p_data, jsonb_array_length(p_linhas)) returning id into v_upload;
+
+  insert into estoque_bling (data_referencia, codigo, gtin, produto, unidade, quantidade, data_ultima_venda, upload_id)
+  select p_data, nullif(btrim(r ->> 'Código'), ''), r ->> 'GTIN/EAN', r ->> 'Produto', r ->> 'Unidade',
+         num_br(r ->> 'Quantidade'),
+         case when x.v ~ '^\d{2}/\d{2}/\d{4}$' then to_date(x.v, 'DD/MM/YYYY') end,
+         v_upload
+  from jsonb_array_elements(p_linhas) r
+  cross join lateral (
+    -- a coluna se chama "Data última venda antes de dd/mm/aaaa": pega pelo prefixo
+    select value #>> '{}' as v from jsonb_each(r) where key ilike 'Data última venda%' limit 1
+  ) x;
+  get diagnostics v_n = row_count;
+  update uploads set linhas_importadas = v_n where id = v_upload;
+  return jsonb_build_object('upload_id', v_upload, 'importadas', v_n);
+end $$;
+
+-- ---------- Estoque Microvix ----------
+-- O site extrai as linhas do .xls (HTML) e envia: codigo, nome, referencia, tipo_produto, empresa, saldo
+create or replace function public.importar_estoque_microvix(p_linhas jsonb, p_data date default current_date, p_arquivo text default null)
+returns jsonb language plpgsql security invoker set search_path = public as $$
+declare v_upload bigint; v_n int;
+begin
+  if not public.pode_editar() then raise exception 'Sem permissão para importar dados'; end if;
+  delete from estoque_microvix where data_referencia = p_data;
+  insert into uploads (tipo, arquivo, data_referencia, linhas_lidas)
+  values ('estoque_microvix', p_arquivo, p_data, jsonb_array_length(p_linhas)) returning id into v_upload;
+
+  insert into estoque_microvix (data_referencia, codigo, nome, referencia, tipo_produto, empresa, saldo, upload_id)
+  select p_data, btrim(r ->> 'codigo'), r ->> 'nome', r ->> 'referencia', r ->> 'tipo_produto', r ->> 'empresa',
+         num_br(r ->> 'saldo'), v_upload
+  from jsonb_array_elements(p_linhas) r
+  on conflict (data_referencia, codigo) do update set saldo = estoque_microvix.saldo + excluded.saldo;
+  get diagnostics v_n = row_count;
+  update uploads set linhas_importadas = v_n where id = v_upload;
+  return jsonb_build_object('upload_id', v_upload, 'importadas', v_n);
+end $$;
+
+-- >>> supabase/migrations/20261214000004_relatorios.sql
+-- =====================================================================
+-- Visões para os painéis (vendas/faturamento e reposição)
+-- =====================================================================
+
+-- Faturamento por dia e canal
+create or replace view public.v_faturamento_diario with (security_invoker = true) as
+select data_emissao::date as dia, canal,
+       count(distinct (numero, serie)) as pedidos,
+       sum(quantidade)                 as unidades,
+       sum(total)                      as faturamento,
+       sum(preco_custo * quantidade)   as custo
+from public.vendas_itens
+group by 1, 2;
+
+-- Um pedido por linha (soma dos itens da nota)
+create or replace view public.v_pedidos with (security_invoker = true) as
+select numero, serie, min(data_emissao) as data_emissao, min(canal) as canal, min(cliente) as cliente,
+       min(uf) as uf, count(*) as itens, sum(quantidade) as unidades, sum(total) as valor_total_pedido
+from public.vendas_itens
+group by numero, serie;
+
+-- Vendas por produto
+create or replace view public.v_vendas_produto with (security_invoker = true) as
+select codigo, max(descricao) as descricao, canal, data_emissao::date as dia,
+       sum(quantidade) as unidades, sum(total) as faturamento
+from public.vendas_itens
+group by codigo, canal, data_emissao::date;
+
+-- Reposição: Bling -> até estoque_maximo_sku, só SKU com venda nos últimos N meses,
+-- e só se o Microvix cobre a quantidade completa (regras de 14/12/2026)
+create or replace view public.v_reposicao with (security_invoker = true) as
+with p as (
+  select (select valor from public.parametros where chave = 'estoque_maximo_sku')     as maximo,
+         (select valor from public.parametros where chave = 'meses_venda_reposicao')  as meses
+), b as (
+  select * from public.estoque_bling
+  where data_referencia = (select max(data_referencia) from public.estoque_bling)
+), m as (
+  select * from public.estoque_microvix
+  where data_referencia = (select max(data_referencia) from public.estoque_microvix)
+)
+select b.codigo, b.produto, m.tipo_produto, b.quantidade as saldo_bling, b.data_ultima_venda,
+       p.maximo - b.quantidade as necessario,
+       coalesce(m.saldo, 0)    as saldo_microvix,
+       case when coalesce(m.saldo, 0) >= p.maximo - b.quantidade then p.maximo - b.quantidade else 0 end as transferir,
+       case when m.codigo is null then 'Sem saldo no Microvix'
+            when m.saldo < p.maximo - b.quantidade then 'Saldo insuficiente no Microvix'
+            else 'Repor' end as status,
+       b.data_referencia
+from b cross join p
+left join m on m.codigo = b.codigo
+where b.codigo is not null
+  and b.quantidade < p.maximo
+  and b.data_ultima_venda >= (b.data_referencia - make_interval(months => p.meses::int))::date;
+
+-- >>> supabase/migrations/20261214000005_seguranca.sql
+-- =====================================================================
+-- Segurança por linha (RLS): todos logados e ativos leem; admin/editor escrevem;
+-- só admin gerencia usuários, canais e parâmetros.
+-- =====================================================================
+alter table public.perfis            enable row level security;
+alter table public.canais            enable row level security;
+alter table public.mapa_lojas_bling  enable row level security;
+alter table public.parametros        enable row level security;
+alter table public.uploads           enable row level security;
+alter table public.vendas_itens      enable row level security;
+alter table public.estoque_bling     enable row level security;
+alter table public.estoque_microvix  enable row level security;
+
+-- Perfis
+create policy "ver o próprio perfil ou admin vê todos" on public.perfis
+  for select to authenticated using (id = auth.uid() or public.eh_admin());
+create policy "admin altera perfis" on public.perfis
+  for update to authenticated using (public.eh_admin()) with check (public.eh_admin());
+
+-- Leitura geral para usuários ativos
+do $$
+declare t text;
+begin
+  foreach t in array array['canais','mapa_lojas_bling','parametros','uploads','vendas_itens','estoque_bling','estoque_microvix'] loop
+    execute format('create policy "ler (usuário ativo)" on public.%I for select to authenticated using (public.meu_papel() is not null)', t);
+  end loop;
+  foreach t in array array['uploads','vendas_itens','estoque_bling','estoque_microvix'] loop
+    execute format('create policy "editor/admin escrevem" on public.%I for all to authenticated using (public.pode_editar()) with check (public.pode_editar())', t);
+  end loop;
+  foreach t in array array['canais','mapa_lojas_bling','parametros'] loop
+    execute format('create policy "admin configura" on public.%I for all to authenticated using (public.eh_admin()) with check (public.eh_admin())', t);
+  end loop;
+end $$;
+
+-- Ninguém anônimo acessa nada
+revoke all on all tables in schema public from anon;
