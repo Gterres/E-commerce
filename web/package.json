@@ -1,0 +1,26 @@
+{
+  "name": "controle-ecommerce-customic",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "next": "^15.5.29",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.3"
+  }
+}
