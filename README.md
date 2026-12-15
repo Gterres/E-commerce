@@ -27,3 +27,27 @@ O **primeiro usuário** criado vira admin. Os demais entram como visualizador, e
 - `v_pedidos`: um pedido por linha, com o valor total do pedido.
 - `v_vendas_produto`: vendas por SKU, canal e dia.
 - `v_reposicao`: SKUs com venda nos últimos 6 meses e saldo abaixo de 3 no Bling. Só repõe quando o Microvix cobre a quantidade completa. Os limites ficam na tabela `parametros`.
+
+## Site (pasta `web/`)
+
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Reposição**, **Upload diário** (editor/admin) e **Usuários** (admin).
+
+### Publicar na Vercel
+1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.
+2. Em **Root Directory**, escolha `web`.
+3. Em **Environment Variables**, cadastre:
+   - `NEXT_PUBLIC_SUPABASE_URL`: a URL do projeto (Supabase → Project Settings → API)
+   - `NEXT_PUBLIC_SUPABASE_KEY`: a chave **publishable** (`sb_publishable_...`). Nunca use a secret/service_role.
+4. Clique em **Deploy**.
+5. No Supabase, vá em **Authentication → URL Configuration** e coloque o endereço da Vercel em **Site URL**.
+
+### Rodar localmente
+```bash
+cd web
+cp .env.example .env.local   # preencha as duas variáveis
+npm install
+npm run dev
+```
+
+### Novos usuários
+A pessoa clica em "Criar conta" na tela de login. A conta fica bloqueada até um admin liberar em **Usuários**, onde também se escolhe o papel.
