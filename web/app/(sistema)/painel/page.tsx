@@ -10,7 +10,8 @@ import { Anel } from "@/components/Anel";
 import { CORES, moeda, moedaCurta, numero, variacao, isoDia, diaBR, dataBR } from "@/lib/format";
 
 type Painel = {
-  kpis: { faturamento: number; pedidos: number; unidades: number; custo: number; faturamento_anterior: number; pedidos_anterior: number };
+  kpis: { faturamento: number; pedidos: number; unidades: number; custo: number; faturamento_com_custo?: number; faturamento_anterior: number; pedidos_anterior: number };
+  agrupamento?: "dia" | "mes";
   por_dia: { dia: string; faturamento: number; pedidos: number }[];
   por_canal: { canal: string; faturamento: number; pedidos: number; unidades: number }[];
   por_uf: { uf: string; faturamento: number; pedidos: number }[];
@@ -19,7 +20,7 @@ type Painel = {
 };
 type Pedido = { numero: number; serie: string; data_emissao: string; canal: string; cliente: string; uf: string; itens: number; unidades: number; valor_total_pedido: number };
 type Metrica = "faturamento" | "pedidos" | "ticket";
-type Preset = "7d" | "30d" | "mes" | "mes_ant" | "ano" | "custom";
+type Preset = "7d" | "30d" | "mes" | "mes_ant" | "ano" | "12m" | "tudo" | "custom";
 
 function intervalo(p: Preset, ref: Date): [string, string] {
   const d = new Date(ref);
@@ -27,6 +28,8 @@ function intervalo(p: Preset, ref: Date): [string, string] {
   if (p === "30d") { const i = new Date(d); i.setDate(d.getDate() - 29); return [isoDia(i), isoDia(d)]; }
   if (p === "mes_ant") { const i = new Date(d.getFullYear(), d.getMonth() - 1, 1); const f = new Date(d.getFullYear(), d.getMonth(), 0); return [isoDia(i), isoDia(f)]; }
   if (p === "ano") return [isoDia(new Date(d.getFullYear(), 0, 1)), isoDia(d)];
+  if (p === "12m") return [isoDia(new Date(d.getFullYear() - 1, d.getMonth() + 1, 1)), isoDia(d)];
+  if (p === "tudo") return ["2020-01-01", isoDia(d)];
   return [isoDia(new Date(d.getFullYear(), d.getMonth(), 1)), isoDia(d)];
 }
 
@@ -65,7 +68,8 @@ export default function PainelVendas() {
 
   function escolherPreset(p: Preset) {
     setPreset(p);
-    if (p !== "custom") setPeriodo(intervalo(p, new Date()));
+    if (p === "tudo" && dados?.periodo_dados?.min) setPeriodo([dados.periodo_dados.min, isoDia(new Date())]);
+    else if (p !== "custom") setPeriodo(intervalo(p, new Date()));
   }
   const alterna = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 
@@ -77,9 +81,12 @@ export default function PainelVendas() {
   const k = dados?.kpis;
   const ticket = k && k.pedidos ? k.faturamento / k.pedidos : 0;
   const ticketAnt = k && k.pedidos_anterior ? k.faturamento_anterior / k.pedidos_anterior : 0;
-  const margem = k && k.faturamento ? ((k.faturamento - k.custo) / k.faturamento) * 100 : 0;
+  const fatCusto = k ? (k.faturamento_com_custo ?? k.faturamento) : 0;
+  const margem = fatCusto ? ((fatCusto - (k?.custo || 0)) / fatCusto) * 100 : 0;
+  const porMes = dados?.agrupamento === "mes";
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const serie = (dados?.por_dia || []).map((d) => ({
-    dia: diaBR(d.dia), iso: d.dia, valor: metrica === "faturamento" ? d.faturamento : metrica === "pedidos" ? d.pedidos : d.pedidos ? d.faturamento / d.pedidos : 0,
+    dia: porMes ? `${MESES[Number(d.dia.slice(5, 7)) - 1]}/${d.dia.slice(2, 4)}` : diaBR(d.dia), iso: d.dia, valor: metrica === "faturamento" ? d.faturamento : metrica === "pedidos" ? d.pedidos : d.pedidos ? d.faturamento / d.pedidos : 0,
   }));
   const fmtMetrica = metrica === "pedidos" ? numero : moeda;
   const totalCanais = (dados?.por_canal || []).reduce((s, c) => s + Number(c.faturamento), 0);
@@ -103,7 +110,7 @@ export default function PainelVendas() {
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end" }}>
           <Alternar<Preset> valor={preset} onChange={escolherPreset} opcoes={[
             { v: "7d", nome: "7 dias" }, { v: "30d", nome: "30 dias" }, { v: "mes", nome: "Mês atual" },
-            { v: "mes_ant", nome: "Mês anterior" }, { v: "ano", nome: "Ano" }, { v: "custom", nome: "Período" },
+            { v: "mes_ant", nome: "Mês anterior" }, { v: "ano", nome: "Ano" }, { v: "12m", nome: "12 meses" }, { v: "tudo", nome: "Tudo" }, { v: "custom", nome: "Período" },
           ]} />
           {preset === "custom" && (
             <div className="acoes">
@@ -142,14 +149,15 @@ export default function PainelVendas() {
         <Cartao classe="c3" expansivel={false}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <Anel valor={margem} cor="var(--roxo)" />
-            <div><div className="kpi-rotulo">Margem bruta</div><div style={{ fontWeight: 700, fontSize: 18, marginTop: 4 }}>{moedaCurta((k?.faturamento || 0) - (k?.custo || 0))}</div>
-              <div className="cartao-sub">{numero(k?.unidades || 0)} unidades</div></div>
+            <div><div className="kpi-rotulo">Margem bruta</div><div style={{ fontWeight: 700, fontSize: 18, marginTop: 4 }}>{moedaCurta(fatCusto - (k?.custo || 0))}</div>
+              <div className="cartao-sub">{numero(k?.unidades || 0)} unidades</div>
+              {k && fatCusto < k.faturamento - 0.01 && <div className="cartao-sub">Só vendas do Bling (o histórico não tem custo)</div>}</div>
           </div>
         </Cartao>
 
         {/* Evolução diária */}
-        <Cartao classe="c8" titulo={metrica === "faturamento" ? "Faturamento por dia" : metrica === "pedidos" ? "Pedidos por dia" : "Ticket médio por dia"}
-          sub="Clique numa barra para ver só aquele dia"
+        <Cartao classe="c8" titulo={`${metrica === "faturamento" ? "Faturamento" : metrica === "pedidos" ? "Pedidos" : "Ticket médio"} por ${porMes ? "mês" : "dia"}`}
+          sub={porMes ? "Clique numa barra para ver aquele mês" : "Clique numa barra para ver só aquele dia"}
           acoes={<Alternar<Metrica> valor={metrica} onChange={setMetrica} opcoes={[{ v: "faturamento", nome: "R$" }, { v: "pedidos", nome: "Pedidos" }, { v: "ticket", nome: "Ticket" }]} />}>
           <div style={{ height: 420 }}>
             {serie.length ? (
@@ -162,7 +170,7 @@ export default function PainelVendas() {
                     tickFormatter={(v) => (metrica === "pedidos" ? numero(v) : moedaCurta(v))} />
                   <Tooltip cursor={{ fill: "rgba(58,167,227,.08)" }} content={<Dica fmt={fmtMetrica} />} />
                   <Bar dataKey="valor" fill="url(#gBar)" radius={[8, 8, 0, 0]} style={{ cursor: "pointer" }}
-                    onClick={(d) => { const iso = (d as unknown as { payload?: { iso?: string } }).payload?.iso; if (iso) { setPreset("custom"); setPeriodo([iso, iso]); } }} />
+                    onClick={(d) => { const iso = (d as unknown as { payload?: { iso?: string } }).payload?.iso; if (iso) { setPreset("custom"); setPeriodo(porMes ? [iso, isoDia(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0))] : [iso, iso]); } }} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <div className="vazio">Sem vendas no período.</div>}
@@ -229,7 +237,7 @@ export default function PainelVendas() {
               <table className="tabela">
                 <thead><tr><th>Data</th><th>Nº</th><th>Canal</th><th>Cliente</th><th>UF</th><th className="num">Itens</th><th className="num">Valor</th></tr></thead>
                 <tbody>{pedidosFiltrados.map((p) => (
-                  <tr key={`${p.numero}-${p.serie}`}><td>{dataBR(p.data_emissao.slice(0, 10))}</td><td>{p.numero}/{p.serie}</td><td>{p.canal}</td>
+                  <tr key={`${p.numero}-${p.serie}`}><td>{dataBR(p.data_emissao.slice(0, 10))}</td><td>{p.numero}{p.serie.startsWith("H") ? " (hist.)" : `/${p.serie}`}</td><td>{p.canal}</td>
                     <td>{p.cliente}</td><td>{p.uf}</td><td className="num">{numero(p.unidades)}</td><td className="num">{moeda(p.valor_total_pedido)}</td></tr>
                 ))}</tbody>
               </table>
