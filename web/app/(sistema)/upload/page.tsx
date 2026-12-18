@@ -4,14 +4,15 @@ import { supabase } from "@/lib/supabase";
 import { Titulo } from "@/components/Titulo";
 import { Cartao } from "@/components/Cartao";
 import { useSessao } from "@/components/Sessao";
-import { lerTexto, lerCsvBling, lerMicrovix, detectarTipo, NOMES_TIPO, type TipoPlanilha } from "@/lib/parsers";
+import { lerTexto, lerCsvBling, lerMicrovix, detectarTipo, lerHistoricoVendas, NOMES_TIPO, type TipoPlanilha } from "@/lib/parsers";
 import { isoDia, numero, dataBR } from "@/lib/format";
 
 type Item = { arquivo: File; tipo: TipoPlanilha | null; linhas: unknown[]; status: "pronto" | "enviando" | "ok" | "erro"; msg?: string };
 type Upload = { id: number; tipo: TipoPlanilha; arquivo: string; enviado_em: string; data_referencia: string; linhas_lidas: number; linhas_importadas: number; linhas_removidas: Record<string, number> | null };
 
-const COR: Record<TipoPlanilha, string> = { vendas_bling: "var(--azul)", estoque_bling: "var(--verde)", estoque_microvix: "var(--laranja)" };
+const COR: Record<TipoPlanilha, string> = { vendas_bling: "var(--azul)", estoque_bling: "var(--verde)", estoque_microvix: "var(--laranja)", vendas_historico: "var(--roxo)" };
 const LOTE = 1500; // vendas são enviadas em lotes
+const LOTE_HIST = 2000;
 
 export default function UploadDiario() {
   const { podeEditar } = useSessao();
@@ -31,6 +32,15 @@ export default function UploadDiario() {
     if (!lista) return;
     const novos: Item[] = [];
     for (const arquivo of Array.from(lista)) {
+      if (/\.xlsx$/i.test(arquivo.name)) {
+        try {
+          const linhas = await lerHistoricoVendas(arquivo);
+          novos.push({ arquivo, tipo: "vendas_historico", linhas, status: "pronto" });
+        } catch (e: unknown) {
+          novos.push({ arquivo, tipo: null, linhas: [], status: "erro", msg: e instanceof Error ? e.message : String(e) });
+        }
+        continue;
+      }
       const texto = await lerTexto(arquivo);
       const tipo = detectarTipo(texto);
       let linhas: unknown[] = [];
@@ -49,7 +59,17 @@ export default function UploadDiario() {
       if (it.status !== "pronto" || !it.tipo) continue;
       atualizar(i, { status: "enviando" });
       try {
-        if (it.tipo === "vendas_bling") {
+        if (it.tipo === "vendas_historico") {
+          let imp = 0, fora = 0, upload: number | null = null;
+          for (let k = 0; k < it.linhas.length; k += LOTE_HIST) {
+            const { data, error } = await supabase.rpc("importar_historico_vendas", { p_linhas: it.linhas.slice(k, k + LOTE_HIST), p_upload: upload, p_arquivo: it.arquivo.name });
+            if (error) throw error;
+            const r = data as { upload_id: number; importadas: number; fora_do_periodo: number };
+            upload = r.upload_id; imp += r.importadas; fora += r.fora_do_periodo;
+            atualizar(i, { msg: `Enviando… ${Math.min(100, Math.round(((k + LOTE_HIST) / it.linhas.length) * 100))}%` });
+          }
+          atualizar(i, { status: "ok", msg: `${numero(imp)} linhas importadas${fora ? ` · ${numero(fora)} ignoradas (período que já vem do Bling)` : ""}` });
+        } else if (it.tipo === "vendas_bling") {
           let imp = 0; const rem: Record<string, number> = {};
           for (let k = 0; k < it.linhas.length; k += LOTE) {
             const { data, error } = await supabase.rpc("importar_vendas_bling", { p_linhas: it.linhas.slice(k, k + LOTE), p_arquivo: it.arquivo.name });
@@ -83,8 +103,8 @@ export default function UploadDiario() {
           <div className={`soltar ${sobre ? "sobre" : ""}`} onClick={() => entrada.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
             onDrop={(e) => { e.preventDefault(); setSobre(false); adicionar(e.dataTransfer.files); }}>
-            <strong>Arraste os arquivos aqui ou clique para escolher</strong>.csv do Bling e .xls do Microvix
-            <input ref={entrada} type="file" multiple accept=".csv,.xls,.html,.txt" hidden onChange={(e) => { adicionar(e.target.files); e.target.value = ""; }} />
+            <strong>Arraste os arquivos aqui ou clique para escolher</strong>.csv do Bling, .xls do Microvix ou .xlsx do histórico
+            <input ref={entrada} type="file" multiple accept=".csv,.xls,.xlsx,.html,.txt" hidden onChange={(e) => { adicionar(e.target.files); e.target.value = ""; }} />
           </div>
           {itens.length > 0 && (
             <div style={{ marginTop: 20 }}>
