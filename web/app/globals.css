@@ -99,6 +99,10 @@ button, input, select { font-family: inherit; color: inherit; }
 .colunas-lista label:hover { background: rgba(58,167,227,.06); }
 .colunas-lista input { width: 16px; height: 16px; margin: 0; accent-color: var(--azul); }
 .colunas-lista .botao { margin-top: 8px; }
+.busca-produto { position: relative; max-width: 720px; margin-bottom: 28px; }
+.busca-lista { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 20; max-height: 420px; overflow: auto; padding: 8px; border-radius: 14px; background: var(--cartao); box-shadow: 0 10px 30px rgba(43,58,85,.22); }
+.busca-lista button { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; width: 100%; border: 0; background: none; text-align: left; padding: 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.busca-lista button:hover, .busca-lista button:focus-visible { background: rgba(58,167,227,.08); outline: none; }
 .rolagem { max-height: 520px; overflow: auto; }
 .barra-lista { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 8px 6px; border-radius: 10px; cursor: pointer; }
 .barra-lista:hover { background: rgba(58,167,227,.06); }
