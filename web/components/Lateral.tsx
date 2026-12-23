@@ -6,6 +6,7 @@ import { useSessao } from "./Sessao";
 
 const ITENS = [
   { href: "/painel", nome: "Vendas", ico: "▦", cor: "var(--azul)" },
+  { href: "/campanhas", nome: "Campanhas", ico: "★", cor: "var(--rosa)" },
   { href: "/reposicao", nome: "Reposição", ico: "↻", cor: "var(--verde)" },
   { href: "/upload", nome: "Upload diário", ico: "⇪", cor: "var(--laranja)", editor: true },
   { href: "/usuarios", nome: "Usuários", ico: "☺", cor: "var(--roxo)", admin: true },
