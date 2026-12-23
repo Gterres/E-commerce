@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { supabase, type Perfil, type Papel } from "@/lib/supabase";
 import { Titulo } from "@/components/Titulo";
 import { Cartao } from "@/components/Cartao";
 import { NovoUsuario } from "@/components/NovoUsuario";
+import { TrocarSenha } from "@/components/TrocarSenha";
 import { useSessao } from "@/components/Sessao";
 
 const PAPEIS: { v: Papel; nome: string; desc: string; cor: string }[] = [
@@ -15,6 +16,7 @@ const PAPEIS: { v: Papel; nome: string; desc: string; cor: string }[] = [
 export default function Usuarios() {
   const { ehAdmin, perfil: eu } = useSessao();
   const [lista, setLista] = useState<(Perfil & { criado_em: string })[]>([]);
+  const [trocando, setTrocando] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; t: string } | null>(null);
 
   async function carregar() {
@@ -30,6 +32,8 @@ export default function Usuarios() {
   }
 
   if (!ehAdmin) return <div className="vazio">Apenas administradores.</div>;
+  // As mesmas regras valem no banco (proteger_perfis e pode_alterar_senha)
+  const possoGerir = (u: Perfil) => u.id !== eu.id && !u.principal && (u.papel !== "admin" || eu.principal);
   const pendentes = lista.filter((p) => !p.ativo);
 
   return (
@@ -49,20 +53,23 @@ export default function Usuarios() {
           <NovoUsuario papeis={PAPEIS} aoCriar={carregar} />
         </Cartao>
         <Cartao classe="c12" titulo="Contas" sub={pendentes.length ? `${pendentes.length} aguardando liberação` : "Todas liberadas"} expansivel={false}>
-          <table className="tabela">
-            <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Acesso</th><th>Criado em</th></tr></thead>
+          <div style={{ overflowX: "auto" }}><table className="tabela">
+            <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Acesso</th><th>Senha</th><th>Criado em</th></tr></thead>
             <tbody>{lista.map((u) => (
-              <tr key={u.id}>
+              <Fragment key={u.id}><tr>
                 <td>{u.nome}</td><td>{u.email}</td>
-                <td><select className="campo" style={{ width: 170, padding: "7px 10px" }} value={u.papel} disabled={u.id === eu.id}
+                <td>{u.principal ? <b>Adm principal</b> : <select className="campo" style={{ width: 170, padding: "7px 10px" }} value={u.papel} disabled={!possoGerir(u)}
                   onChange={(e) => salvar(u, e.target.value as Papel, u.ativo)}>
-                  {PAPEIS.map((p) => <option key={p.v} value={p.v}>{p.nome}</option>)}</select></td>
-                <td>{u.id === eu.id ? <span className="cartao-sub">Você</span> : (
+                  {PAPEIS.map((p) => <option key={p.v} value={p.v}>{p.nome}</option>)}</select>}</td>
+                <td>{u.id === eu.id ? <span className="cartao-sub">Você</span> : !possoGerir(u) ? <span className="cartao-sub">Só o Adm principal altera</span> : (
                   <button className={`botao ${u.ativo ? "" : "primario"}`} onClick={() => salvar(u, u.papel, !u.ativo)}>{u.ativo ? "Bloquear" : "Liberar acesso"}</button>)}</td>
+                <td>{possoGerir(u) && <button className="botao" onClick={() => setTrocando(trocando === u.id ? null : u.id)}>Trocar senha</button>}</td>
                 <td className="cartao-sub">{new Date(u.criado_em).toLocaleDateString("pt-BR")}</td>
               </tr>
+              {trocando === u.id && <tr><td colSpan={6}><TrocarSenha usuario={u} aoFechar={() => setTrocando(null)} /></td></tr>}
+              </Fragment>
             ))}</tbody>
-          </table>
+          </table></div>
         </Cartao>
       </div>
     </>

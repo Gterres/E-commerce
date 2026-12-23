@@ -26,7 +26,7 @@ export function Lateral() {
         ))}
       </nav>
       <div className="usuario">
-        <strong>{perfil.nome || perfil.email}</strong>{PAPEL[perfil.papel]}
+        <strong>{perfil.nome || perfil.email}</strong>{perfil.principal ? "Adm principal" : PAPEL[perfil.papel]}
         <div style={{ marginTop: 10 }}><button className="botao" onClick={() => supabase.auth.signOut()}>Sair</button></div>
       </div>
     </aside>

@@ -11,11 +11,12 @@ As migrações estão em `supabase/migrations/`, e `supabase/instalar_tudo.sql` 
 ### Contas e níveis de acesso
 | Papel | O que pode fazer |
 |---|---|
-| admin | tudo: usuários, canais, parâmetros e dados |
+| Adm principal | tudo, e é o único que troca a senha, bloqueia ou rebaixa administradores. Só existe um, e ninguém altera o acesso dele |
+| admin | usuários (menos alterar outros administradores), canais, parâmetros e dados |
 | editor | sobe planilhas e altera dados |
 | visualizador | só consulta |
 
-O **primeiro usuário** criado vira admin. Os demais entram como visualizador, e o admin muda o papel deles na tabela `perfis`.
+O **primeiro usuário** criado vira Adm principal. Os demais entram como visualizador, e o admin muda o papel deles na tabela `perfis`.
 
 ### Importação diária (regras confirmadas em 14/12/2026)
 - `importar_vendas_bling(linhas)`: relatório de notas do Bling. Remove canceladas, loja "-" e clientes com AMAZON ou PULZ; converte a loja em canal (`mapa_lojas_bling`). `total` = Valor total + IPI + Frete − Desconto. Reenviar a mesma nota substitui a anterior.
@@ -48,6 +49,9 @@ cp .env.example .env.local   # preencha as duas variáveis
 npm install
 npm run dev
 ```
+
+### Troca de senha
+Em **Usuários**, o botão **Trocar senha** define uma senha nova para outra pessoa. Usa a Edge Function `alterar-senha`; quem pode trocar a senha de quem é decidido no banco, em `pode_alterar_senha`.
 
 ### Novos usuários
 Um admin cria o login em **Usuários → Novo usuário**, com nome, e-mail, senha e nível de acesso. A conta já sai liberada.
