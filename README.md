@@ -28,10 +28,11 @@ O **primeiro usuário** criado vira Adm principal. Os demais entram como visuali
 - `v_pedidos`: um pedido por linha, com o valor total do pedido.
 - `v_vendas_produto`: vendas por SKU, canal e dia.
 - `v_reposicao`: SKUs com venda nos últimos 6 meses e saldo abaixo de 3 no Bling. Só repõe quando o Microvix cobre a quantidade completa. Os limites ficam na tabela `parametros`. `vendas_90d` e `vendas_30d` são as unidades vendidas até a data do estoque Bling, somando todos os canais.
+- `buscar_produtos(termo)`: SKUs vendidos que batem com o código ou a descrição, para a busca da tela Preços.
 
 ## Site (pasta `web/`)
 
-Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Reposição**, **Upload diário** (editor/admin) e **Usuários** (admin).
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Reposição**, **Upload diário** (editor/admin) e **Usuários** (admin).
 
 ### Publicar na Vercel
 1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.
