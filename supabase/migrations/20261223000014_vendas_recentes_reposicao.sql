@@ -1,6 +1,6 @@
 -- Reposição: unidades vendidas nos últimos 90 e 30 dias por SKU (pedido do Gustavo em 23/12/2026).
 -- Os dias contam até a data do estoque Bling, incluindo ela.
--- FULL e Amazon FBA ficam de fora: saem do estoque do Mercado Livre/Amazon, não do que é reposto aqui.
+-- Somam todos os canais, inclusive FULL e Amazon FBA (decisão do Gustavo em 23/12/2026).
 create or replace view public.v_reposicao with (security_invoker = true) as
 with p as (
   select (select valor from public.parametros where chave = 'estoque_maximo_sku')     as maximo,
@@ -18,7 +18,6 @@ with p as (
          sum(quantidade) filter (where data_emissao >= (select dia from ref) - 29) as vendas_30d
   from public.vendas_itens
   where data_emissao >= (select dia from ref) - 89 and data_emissao < (select dia from ref) + 1
-    and canal not in ('FULL', 'Amazon FBA Classic (Fulfillment)')
   group by codigo
 )
 select b.codigo, b.produto, m.tipo_produto, b.quantidade as saldo_bling, b.data_ultima_venda,

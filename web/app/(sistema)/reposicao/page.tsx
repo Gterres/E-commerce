@@ -15,7 +15,7 @@ const STATUS = [
 ];
 type Col = keyof Linha;
 type Coluna = { id: Col; nome: string; num?: boolean; fixa?: boolean; classe?: string; forte?: boolean; dica?: string; texto?: (l: Linha) => string };
-const DICA_VENDAS = "Unidades vendidas até a data do estoque Bling, sem FULL e Amazon FBA";
+const DICA_VENDAS = "Unidades vendidas até a data do estoque Bling, somando todos os canais";
 const COLUNAS: Coluna[] = [
   { id: "codigo", nome: "Código", fixa: true },
   { id: "produto", nome: "Produto" },

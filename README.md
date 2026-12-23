@@ -27,7 +27,7 @@ O **primeiro usuário** criado vira Adm principal. Os demais entram como visuali
 - `v_faturamento_diario`: faturamento, pedidos, unidades e custo por dia e canal.
 - `v_pedidos`: um pedido por linha, com o valor total do pedido.
 - `v_vendas_produto`: vendas por SKU, canal e dia.
-- `v_reposicao`: SKUs com venda nos últimos 6 meses e saldo abaixo de 3 no Bling. Só repõe quando o Microvix cobre a quantidade completa. Os limites ficam na tabela `parametros`. `vendas_90d` e `vendas_30d` são as unidades vendidas até a data do estoque Bling, sem FULL e Amazon FBA.
+- `v_reposicao`: SKUs com venda nos últimos 6 meses e saldo abaixo de 3 no Bling. Só repõe quando o Microvix cobre a quantidade completa. Os limites ficam na tabela `parametros`. `vendas_90d` e `vendas_30d` são as unidades vendidas até a data do estoque Bling, somando todos os canais.
 
 ## Site (pasta `web/`)
 
