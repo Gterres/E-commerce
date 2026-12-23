@@ -2,20 +2,7 @@
 import { useState } from "react";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase, type Papel } from "@/lib/supabase";
-
-const SENHA_MINIMA = 8;
-
-/** Senha aleatória sem caracteres que se confundem (0/O, 1/l/I). */
-function gerarSenha() {
-  const letras = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const limite = 256 - (256 % letras.length);
-  let senha = "";
-  while (senha.length < 12) {
-    const [n] = crypto.getRandomValues(new Uint8Array(1));
-    if (n < limite) senha += letras[n % letras.length];
-  }
-  return senha;
-}
+import { SENHA_MINIMA, gerarSenha, textoAcesso } from "@/lib/senha";
 
 export function NovoUsuario({ papeis, aoCriar }: { papeis: { v: Papel; nome: string; desc: string }[]; aoCriar: () => void }) {
   const [nome, setNome] = useState("");
@@ -45,7 +32,7 @@ export function NovoUsuario({ papeis, aoCriar }: { papeis: { v: Papel; nome: str
   async function copiar() {
     if (!criado) return;
     try {
-      await navigator.clipboard.writeText(`Acesso ao sistema: ${window.location.origin}/login\nE-mail: ${criado.email}\nSenha: ${criado.senha}`);
+      await navigator.clipboard.writeText(textoAcesso(criado.email, criado.senha));
       setCopiado(true);
     } catch { setErro("O navegador não deixou copiar. Selecione o e-mail e a senha acima."); }
   }

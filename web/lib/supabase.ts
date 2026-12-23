@@ -7,4 +7,4 @@ export const supabase = createClient(
 );
 
 export type Papel = "admin" | "editor" | "visualizador";
-export type Perfil = { id: string; nome: string | null; email: string | null; papel: Papel; ativo: boolean };
+export type Perfil = { id: string; nome: string | null; email: string | null; papel: Papel; ativo: boolean; principal: boolean };
