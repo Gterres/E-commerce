@@ -13,6 +13,13 @@ const STATUS = [
   { s: "Sem saldo no Microvix", cor: "var(--rosa)", desc: "Vendeu nos últimos 6 meses, sem estoque para repor" },
 ];
 type Col = keyof Linha;
+const exportavel = (l: Linha) => Number(l.transferir) > 0;
+
+function baixar(conteudo: string, nome: string, tipo: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: `${tipo};charset=utf-8` }));
+  a.download = nome; a.click();
+}
 
 export default function Reposicao() {
   const [linhas, setLinhas] = useState<Linha[]>([]);
@@ -20,6 +27,7 @@ export default function Reposicao() {
   const [filtro, setFiltro] = useState("Repor");
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<{ col: Col; asc: boolean }>({ col: "data_ultima_venda", asc: false });
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [dataMvx, setDataMvx] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,23 +46,36 @@ export default function Reposicao() {
 
   const contagem = useMemo(() => Object.fromEntries(STATUS.map(({ s }) => [s, linhas.filter((l) => l.status === s)])), [linhas]);
   const totalUn = (contagem["Repor"] || []).reduce((s, l) => s + Number(l.transferir), 0);
-  const visiveis = useMemo(() => {
-    const f = linhas.filter((l) => (!filtro || l.status === filtro) &&
-      (!busca || `${l.codigo} ${l.produto} ${l.tipo_produto}`.toLowerCase().includes(busca.toLowerCase())));
-    return f.sort((a, b) => {
-      const x = a[ordem.col] ?? "", y = b[ordem.col] ?? "";
-      const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true });
-      return ordem.asc ? r : -r;
+  const ordenadas = useMemo(() => [...linhas].sort((a, b) => {
+    const x = a[ordem.col] ?? "", y = b[ordem.col] ?? "";
+    const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true });
+    return ordem.asc ? r : -r;
+  }), [linhas, ordem]);
+  const visiveis = useMemo(() => ordenadas.filter((l) => (!filtro || l.status === filtro) &&
+    (!busca || `${l.codigo} ${l.produto} ${l.tipo_produto}`.toLowerCase().includes(busca.toLowerCase()))), [ordenadas, filtro, busca]);
+
+  // A seleção vale mesmo quando a busca ou o filtro esconde a linha; sem seleção, o TXT leva a lista exibida.
+  const selecionaveis = useMemo(() => visiveis.filter(exportavel), [visiveis]);
+  const paraTxt = selecionados.size ? ordenadas.filter((l) => selecionados.has(l.codigo)) : selecionaveis;
+  const marcadosVisiveis = selecionaveis.filter((l) => selecionados.has(l.codigo)).length;
+  const todosMarcados = selecionaveis.length > 0 && marcadosVisiveis === selecionaveis.length;
+
+  function marcar(codigos: string[], sim: boolean) {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      codigos.forEach((c) => (sim ? novo.add(c) : novo.delete(c)));
+      return novo;
     });
-  }, [linhas, filtro, busca, ordem]);
+  }
+  function exportarTxt() {
+    baixar(paraTxt.map((l) => `${l.codigo};${Number(l.transferir)}`).join("\r\n"), `reposicao_${linhas[0]?.data_referencia ?? "hoje"}.txt`, "text/plain");
+  }
 
   function exportar() {
     const cab = ["Código", "Produto", "Tipo", "Saldo Bling", "Última venda", "Necessário", "Saldo Microvix", "Transferir", "Status"];
     const corpo = visiveis.map((l) => [l.codigo, l.produto, l.tipo_produto ?? "", l.saldo_bling, dataBR(l.data_ultima_venda), l.necessario, l.saldo_microvix, l.transferir, l.status]);
     const csv = [cab, ...corpo].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = `reposicao_${linhas[0]?.data_referencia ?? "hoje"}.csv`; a.click();
+    baixar("\uFEFF" + csv, `reposicao_${linhas[0]?.data_referencia ?? "hoje"}.csv`, "text/csv");
   }
   const Th = ({ col, nome, num }: { col: Col; nome: string; num?: boolean }) => (
     <th className={num ? "num" : ""} onClick={() => setOrdem({ col, asc: ordem.col === col ? !ordem.asc : false })}>
@@ -77,16 +98,26 @@ export default function Reposicao() {
             </div>
           </Cartao>
         ))}
-        <Cartao classe="c12" titulo={filtro || "Todos os SKUs"} sub={`${numero(visiveis.length)} SKUs · clique no cabeçalho para ordenar`}
+        <Cartao classe="c12" titulo={filtro || "Todos os SKUs"} sub={`${numero(visiveis.length)} SKUs · ${selecionados.size ? `${numero(selecionados.size)} selecionados` : "clique no cabeçalho para ordenar"}`}
           acoes={<><input className="campo" style={{ width: 240 }} placeholder="Buscar código, produto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            <button className="botao" onClick={exportar}>Exportar CSV</button></>}>
+            {selecionados.size > 0 && <button className="botao" onClick={() => setSelecionados(new Set())}>Limpar seleção</button>}
+            <button className="botao" onClick={exportar}>Exportar CSV</button>
+            <button className="botao primario" onClick={exportarTxt} disabled={!paraTxt.length}>
+              Exportar TXT ({selecionados.size ? "selecionados" : "todos"}: {numero(paraTxt.length)})</button></>}>
           <div className="rolagem" style={{ maxHeight: 620 }}>
             <table className="tabela">
-              <thead><tr><Th col="codigo" nome="Código" /><Th col="produto" nome="Produto" /><Th col="tipo_produto" nome="Tipo" />
+              <thead><tr>
+                <th className="marcar"><input type="checkbox" aria-label="Selecionar todos os SKUs da lista" checked={todosMarcados} disabled={!selecionaveis.length}
+                  ref={(el) => { if (el) el.indeterminate = marcadosVisiveis > 0 && !todosMarcados; }}
+                  onChange={(e) => marcar(selecionaveis.map((l) => l.codigo), e.target.checked)} /></th>
+                <Th col="codigo" nome="Código" /><Th col="produto" nome="Produto" /><Th col="tipo_produto" nome="Tipo" />
                 <Th col="saldo_bling" nome="Saldo Bling" num /><Th col="data_ultima_venda" nome="Última venda" />
                 <Th col="saldo_microvix" nome="Saldo Microvix" num /><Th col="transferir" nome="Transferir" num /></tr></thead>
               <tbody>{visiveis.map((l) => (
-                <tr key={l.codigo}><td>{l.codigo}</td><td>{l.produto}</td><td className="cartao-sub">{l.tipo_produto}</td>
+                <tr key={l.codigo}>
+                  <td className="marcar"><input type="checkbox" aria-label={`Selecionar SKU ${l.codigo}`} checked={selecionados.has(l.codigo)} disabled={!exportavel(l)}
+                    title={exportavel(l) ? undefined : "Sem quantidade a transferir"} onChange={(e) => marcar([l.codigo], e.target.checked)} /></td>
+                  <td>{l.codigo}</td><td>{l.produto}</td><td className="cartao-sub">{l.tipo_produto}</td>
                   <td className="num">{numero(l.saldo_bling)}</td><td>{dataBR(l.data_ultima_venda)}</td>
                   <td className="num">{numero(l.saldo_microvix)}</td><td className="num" style={{ fontWeight: 700 }}>{numero(l.transferir)}</td></tr>
               ))}</tbody>

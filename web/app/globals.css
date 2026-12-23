@@ -88,6 +88,9 @@ button, input, select { font-family: inherit; color: inherit; }
 .tabela th { text-align: left; font-weight: 500; color: var(--texto-suave); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--linha); position: sticky; top: 0; background: var(--cartao); cursor: pointer; white-space: nowrap; }
 .tabela td { padding: 9px 10px; border-bottom: 1px solid var(--linha); }
 .tabela tr:hover td { background: rgba(58,167,227,.05); }
+.tabela .marcar { width: 36px; text-align: center; }
+.marcar input { width: 16px; height: 16px; margin: 0; display: block; cursor: pointer; accent-color: var(--azul); }
+.marcar input:disabled { cursor: not-allowed; opacity: .4; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .rolagem { max-height: 520px; overflow: auto; }
 .barra-lista { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 8px 6px; border-radius: 10px; cursor: pointer; }
