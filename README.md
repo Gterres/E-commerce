@@ -28,6 +28,7 @@ O **primeiro usuário** criado vira Adm principal. Os demais entram como visuali
 - `v_pedidos`: um pedido por linha, com o valor total do pedido.
 - `v_vendas_produto`: vendas por SKU, canal e dia.
 - `v_reposicao`: SKUs com venda nos últimos 6 meses e saldo abaixo de 3 no Bling. Só repõe quando o Microvix cobre a quantidade completa. Os limites ficam na tabela `parametros`. `vendas_90d` e `vendas_30d` são as unidades vendidas até a data do estoque Bling, somando todos os canais.
+- `buscar_produtos(termo)`: SKUs vendidos que batem com o código ou a descrição, para a busca da tela Preços.
 
 ### Campanhas
 Cada campanha é de um canal e tem período, produtos e descrição. Conta como venda da campanha o item que é produto dela, no canal e no período (data da nota), em pedido com o mínimo de peças da campanha (`min_pecas`; no compre 1 leve 3, use 3). O valor é o mesmo `total` do painel de Vendas, e o ticket médio é o vendido dividido pelos pedidos.
@@ -36,7 +37,7 @@ Cada campanha é de um canal e tem período, produtos e descrição. Conta como 
 
 ## Site (pasta `web/`)
 
-Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Reposição**, **Upload diário** (editor/admin) e **Usuários** (admin).
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Reposição**, **Upload diário** (editor/admin) e **Usuários** (admin).
 
 ### Publicar na Vercel
 1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.

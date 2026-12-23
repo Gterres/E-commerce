@@ -105,7 +105,7 @@ create or replace function public.texto_busca(t text) returns text
 language sql immutable set search_path = public as $$
   select ' ' || btrim(regexp_replace(translate(lower(coalesce(t, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]+', ' ', 'g'))
 $$;
-create or replace function public.buscar_produtos(p_busca text, p_limite int default 1000) returns jsonb
+create or replace function public.buscar_produtos_campanha(p_busca text, p_limite int default 1000) returns jsonb
 language sql stable security invoker set search_path = public as $$
 with catalogo as (
   select distinct on (codigo) codigo, produto from (
@@ -160,8 +160,8 @@ begin
 end $$;
 
 revoke execute on function public.painel_campanhas(), public.campanha_detalhe(bigint), public.texto_busca(text),
-  public.buscar_produtos(text, int),
+  public.buscar_produtos_campanha(text, int),
   public.salvar_campanha(bigint, text, text, boolean, date, date, text, int, boolean, jsonb) from public, anon;
 grant execute on function public.painel_campanhas(), public.campanha_detalhe(bigint), public.texto_busca(text),
-  public.buscar_produtos(text, int),
+  public.buscar_produtos_campanha(text, int),
   public.salvar_campanha(bigint, text, text, boolean, date, date, text, int, boolean, jsonb) to authenticated;

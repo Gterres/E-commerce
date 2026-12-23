@@ -16,7 +16,7 @@ export function SeletorProdutos({ escolhidos, onChange }: { escolhidos: ProdutoC
     if (busca.trim().length < 2) { setAchados(null); setErro(""); return; }
     let vivo = true;
     const espera = setTimeout(async () => {
-      const { data, error } = await supabase.rpc("buscar_produtos", { p_busca: busca });
+      const { data, error } = await supabase.rpc("buscar_produtos_campanha", { p_busca: busca });
       if (!vivo) return;
       setErro(error ? "Não foi possível buscar os produtos. Tente de novo." : "");
       setAchados(error ? null : data);
