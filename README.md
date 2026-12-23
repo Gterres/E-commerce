@@ -50,4 +50,8 @@ npm run dev
 ```
 
 ### Novos usuários
-A pessoa clica em "Criar conta" na tela de login. A conta fica bloqueada até um admin liberar em **Usuários**, onde também se escolhe o papel.
+Um admin cria o login em **Usuários → Novo usuário**, com nome, e-mail, senha e nível de acesso. A conta já sai liberada.
+
+Quem se cadastra sozinho em "Criar conta", na tela de login, fica bloqueado até um admin liberar em **Usuários**.
+
+O cadastro pelo admin usa a Edge Function `criar-usuario` (`supabase/functions/criar-usuario`), publicada no Supabase. Ela confere se quem chamou é admin ativo e é o único lugar que usa a chave secreta.

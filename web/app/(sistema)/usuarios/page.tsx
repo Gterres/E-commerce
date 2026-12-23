@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase, type Perfil, type Papel } from "@/lib/supabase";
 import { Titulo } from "@/components/Titulo";
 import { Cartao } from "@/components/Cartao";
+import { NovoUsuario } from "@/components/NovoUsuario";
 import { useSessao } from "@/components/Sessao";
 
 const PAPEIS: { v: Papel; nome: string; desc: string; cor: string }[] = [
@@ -33,7 +34,7 @@ export default function Usuarios() {
 
   return (
     <>
-      <div className="topo"><Titulo leve="Gestão de" forte="Usuários" sub="Novas contas entram bloqueadas até você liberar. Peça para a pessoa se cadastrar em “Criar conta” na tela de login." /></div>
+      <div className="topo"><Titulo leve="Gestão de" forte="Usuários" sub="Crie o login da pessoa aqui, já liberado. Quem se cadastra sozinho em “Criar conta” entra bloqueado até você liberar." /></div>
       {msg && <div className={`aviso ${msg.tipo}`} style={{ marginBottom: 20 }}>{msg.t}</div>}
       <div className="grade">
         {PAPEIS.map((p) => (
@@ -44,6 +45,9 @@ export default function Usuarios() {
             </div>
           </Cartao>
         ))}
+        <Cartao classe="c12" titulo="Novo usuário" sub="A pessoa já pode entrar com o e-mail e a senha que você definir" expansivel={false}>
+          <NovoUsuario papeis={PAPEIS} aoCriar={carregar} />
+        </Cartao>
         <Cartao classe="c12" titulo="Contas" sub={pendentes.length ? `${pendentes.length} aguardando liberação` : "Todas liberadas"} expansivel={false}>
           <table className="tabela">
             <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Acesso</th><th>Criado em</th></tr></thead>
