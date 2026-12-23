@@ -81,6 +81,7 @@ button, input, select { font-family: inherit; color: inherit; }
 .campo { border: 0; background: var(--fundo); box-shadow: var(--neu-dentro); border-radius: 12px; padding: 11px 14px; font-size: 14px; outline: none; width: 100%; }
 .campo:focus { box-shadow: var(--neu-dentro), 0 0 0 2px rgba(58,167,227,.35); }
 .rotulo { font-size: 12px; color: var(--texto-suave); display: block; margin-bottom: 6px; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 
 /* ---------- Tabelas e listas ---------- */
 .tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
