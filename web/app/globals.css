@@ -41,6 +41,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .menu a:hover { color: var(--texto); }
 .menu a.ativo { color: var(--texto); box-shadow: var(--neu-pequeno); background: var(--cartao); font-weight: 500; }
 .menu a .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: 14px; }
+.alerta-menu { margin-left: auto; min-width: 24px; padding: 3px 7px; border-radius: 999px; background: #C2364F; color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
 .usuario { margin-top: auto; font-size: 12px; color: var(--texto-suave); padding: 0 8px; }
 .usuario strong { display: block; color: var(--texto); font-size: 13px; }
 .conteudo { padding: 32px 36px 60px; max-width: 1500px; }
