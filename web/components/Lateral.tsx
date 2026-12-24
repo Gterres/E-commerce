@@ -11,6 +11,7 @@ const ITENS = [
   { href: "/lucro", nome: "Lucro", ico: "%", cor: "#13926F" },
   { href: "/campanhas", nome: "Campanhas", ico: "★", cor: "#5CC8D6" },
   { href: "/precos", nome: "Preços", ico: "$", cor: "var(--rosa)" },
+  { href: "/abc", nome: "Curva ABC", ico: "A", cor: "#9AA5B8" },
   { href: "/reposicao", nome: "Reposição", ico: "↻", cor: "var(--verde)" },
   { href: "/compras", nome: "Compras", ico: "✓", cor: "#B58CF0" },
   { href: "/excesso", nome: "Excesso", ico: "▤", cor: "#F0786A" },
