@@ -48,10 +48,10 @@ Cada campanha é de um canal e tem período, produtos e descrição. Conta como 
 `canais.canal_principal` liga FULL ao Mercado Livre Customic e Amazon FBA à Amazon, para somar os dois na mesma campanha.
 
 ### Lucro real (em espera)
-`painel_lucro(inicio, fim)` calcula, por canal e por produto: venda (`total`) − custo completo − comissão e taxa por peça − frete por pedido − imposto − anúncios.
+`painel_lucro(inicio, fim)` calcula, por canal e por produto: venda (`total`) − custo completo − comissão e taxa por peça − frete − imposto − anúncios.
 
 - `custos_produtos`: custo completo por SKU. O `preco_custo` das notas do Bling só aparece para consulta.
-- `taxas_canais`: médias por canal. A comissão incide na venda sem o frete; imposto e anúncios, na venda total. O frete do pedido é dividido pelas peças.
+- `taxas_canais`: médias por canal. Comissão e frete em % incidem na venda sem o frete cobrado do cliente; imposto e anúncios, na venda total. O frete pode ser em % (`frete_pct`) ou por pedido (`frete_pedido`, dividido pelas peças): basta um, e os dois juntos se somam.
 - Vazio é "não informado", diferente de zero. Canal ou produto com qualquer dado faltando fica sem lucro.
 - `parametros.lucro_liberado` começa em 0 e a função não devolve lucro nenhum. Um admin libera na tela quando os dados do período estão completos.
 - Custos e taxas não têm vigência: mudar um valor recalcula também os períodos passados. Devoluções e reembolsos não entram.

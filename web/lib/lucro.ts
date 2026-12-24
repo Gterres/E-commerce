@@ -1,6 +1,6 @@
 import { lerCsvBling } from "@/lib/parsers";
 
-export type Taxa = "comissao_pct" | "taxa_peca" | "frete_pedido" | "imposto_pct" | "anuncios_pct";
+export type Taxa = "comissao_pct" | "taxa_peca" | "frete_pct" | "frete_pedido" | "imposto_pct" | "anuncios_pct";
 export type CanalLucro = Record<Taxa, number | null> & {
   canal: string; faturamento: number; pedidos: number; unidades: number; produtos_sem_custo: number;
   resultado: { custo: number; comissao: number; frete: number; imposto: number; anuncios: number; lucro: number } | null;
@@ -14,7 +14,8 @@ export type PainelLucro = { liberado: boolean; ultima_venda: string | null; cana
 export const TAXAS: { id: Taxa; nome: string; dica: string }[] = [
   { id: "comissao_pct", nome: "Comissão (%)", dica: "Percentual do canal sobre a venda, sem contar o frete" },
   { id: "taxa_peca", nome: "Taxa por peça (R$)", dica: "Valor fixo que o canal cobra por peça vendida" },
-  { id: "frete_pedido", nome: "Frete por pedido (R$)", dica: "Frete médio que vocês pagam em cada pedido" },
+  { id: "frete_pct", nome: "Frete (%)", dica: "Frete médio que vocês pagam, em % da venda sem o frete cobrado do cliente. Use este ou o frete por pedido" },
+  { id: "frete_pedido", nome: "Frete por pedido (R$)", dica: "Frete médio que vocês pagam em cada pedido. Use este ou o frete em %; com os dois, eles se somam" },
   { id: "imposto_pct", nome: "Imposto (%)", dica: "Percentual sobre a venda total" },
   { id: "anuncios_pct", nome: "Anúncios (%)", dica: "Gasto com anúncios em relação à venda total do canal" },
 ];
@@ -29,7 +30,10 @@ export function lerValor(texto: string): number | null | undefined {
 }
 export const mostrarValor = (v: number | null) => (v == null ? "" : String(v).replace(".", ","));
 
-export const semTaxas = (c: CanalLucro) => TAXAS.filter((t) => c[t.id] == null);
+/** Os dois jeitos de informar o frete: preencher um dispensa o outro. */
+export const outroFrete = (id: Taxa): Taxa | null => (id === "frete_pct" ? "frete_pedido" : id === "frete_pedido" ? "frete_pct" : null);
+const falta = (c: CanalLucro, id: Taxa) => { const outro = outroFrete(id); return c[id] == null && (!outro || c[outro] == null); };
+export const semTaxas = (c: CanalLucro) => TAXAS.filter((t) => falta(c, t.id));
 
 /** O que falta para liberar, pelo que vendeu no período. */
 export function pendencias(d: PainelLucro) {
