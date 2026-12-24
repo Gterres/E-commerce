@@ -148,3 +148,7 @@ textarea.campo { resize: vertical; display: block; }
 .classe { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--texto); }
 .classe-A { background: #A9DBF6; } .classe-B { background: #D5C9FB; } .classe-C { background: #DCE1E9; }
 .dias-zerado { color: #C2364F; font-weight: 700; } .dias-pouco { color: #9A5B00; font-weight: 700; }
+
+/* ---------- Lucro ---------- */
+.campo.valor { width: 96px; padding: 8px 10px; font-size: 13px; text-align: right; }
+.campo.valor[aria-invalid="true"] { box-shadow: var(--neu-dentro), 0 0 0 2px #C2364F; }

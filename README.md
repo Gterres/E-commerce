@@ -44,9 +44,18 @@ Cada campanha é de um canal e tem período, produtos e descrição. Conta como 
 
 `canais.canal_principal` liga FULL ao Mercado Livre Customic e Amazon FBA à Amazon, para somar os dois na mesma campanha.
 
+### Lucro real (em espera)
+`painel_lucro(inicio, fim)` calcula, por canal e por produto: venda (`total`) − custo completo − comissão e taxa por peça − frete por pedido − imposto − anúncios.
+
+- `custos_produtos`: custo completo por SKU. O `preco_custo` das notas do Bling só aparece para consulta.
+- `taxas_canais`: médias por canal. A comissão incide na venda sem o frete; imposto e anúncios, na venda total. O frete do pedido é dividido pelas peças.
+- Vazio é "não informado", diferente de zero. Canal ou produto com qualquer dado faltando fica sem lucro.
+- `parametros.lucro_liberado` começa em 0 e a função não devolve lucro nenhum. Um admin libera na tela quando os dados do período estão completos.
+- Custos e taxas não têm vigência: mudar um valor recalcula também os períodos passados. Devoluções e reembolsos não entram.
+
 ## Site (pasta `web/`)
 
-Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Curva ABC** (classe de cada produto e dias de estoque), **Reposição**, **Compras** (alertas de estoque e lista de compra), **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Lucro** (em espera, até os custos ficarem completos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Curva ABC** (classe de cada produto e dias de estoque), **Reposição**, **Compras** (alertas de estoque e lista de compra), **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
 
 ### Publicar na Vercel
 1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.
