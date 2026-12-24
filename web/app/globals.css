@@ -137,3 +137,8 @@ textarea.campo { resize: vertical; display: block; }
 .soltar { border-radius: var(--raio); box-shadow: var(--neu-dentro); padding: 40px 20px; text-align: center; color: var(--texto-suave); cursor: pointer; transition: all .2s; }
 .soltar.sobre { color: var(--azul); box-shadow: var(--neu-dentro), 0 0 0 2px rgba(58,167,227,.4); }
 .soltar strong { color: var(--texto); display: block; font-size: 15px; margin-bottom: 4px; }
+
+/* ---------- Excesso ---------- */
+.onda-nome { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; margin-bottom: 4px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.onda-nome i { width: 10px; height: 10px; border-radius: 3px; }
+.abre-linha { border: 0; background: none; padding: 0; font-size: 13px; cursor: pointer; white-space: nowrap; }

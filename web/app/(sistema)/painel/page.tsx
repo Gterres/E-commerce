@@ -8,6 +8,7 @@ import { Titulo } from "@/components/Titulo";
 import { Cartao, Alternar } from "@/components/Cartao";
 import { Anel } from "@/components/Anel";
 import { CORES, moeda, moedaCurta, numero, variacao, isoDia, diaBR, dataBR } from "@/lib/format";
+import { intervalo, type Preset } from "@/lib/periodo";
 
 type Painel = {
   kpis: { faturamento: number; pedidos: number; unidades: number; custo: number; faturamento_com_custo?: number; faturamento_anterior: number; pedidos_anterior: number };
@@ -20,18 +21,6 @@ type Painel = {
 };
 type Pedido = { numero: number; serie: string; data_emissao: string; canal: string; cliente: string; uf: string; itens: number; unidades: number; valor_total_pedido: number };
 type Metrica = "faturamento" | "pedidos" | "ticket";
-type Preset = "7d" | "30d" | "mes" | "mes_ant" | "ano" | "12m" | "tudo" | "custom";
-
-function intervalo(p: Preset, ref: Date): [string, string] {
-  const d = new Date(ref);
-  if (p === "7d") { const i = new Date(d); i.setDate(d.getDate() - 6); return [isoDia(i), isoDia(d)]; }
-  if (p === "30d") { const i = new Date(d); i.setDate(d.getDate() - 29); return [isoDia(i), isoDia(d)]; }
-  if (p === "mes_ant") { const i = new Date(d.getFullYear(), d.getMonth() - 1, 1); const f = new Date(d.getFullYear(), d.getMonth(), 0); return [isoDia(i), isoDia(f)]; }
-  if (p === "ano") return [isoDia(new Date(d.getFullYear(), 0, 1)), isoDia(d)];
-  if (p === "12m") return [isoDia(new Date(d.getFullYear() - 1, d.getMonth() + 1, 1)), isoDia(d)];
-  if (p === "tudo") return ["2020-01-01", isoDia(d)];
-  return [isoDia(new Date(d.getFullYear(), d.getMonth(), 1)), isoDia(d)];
-}
 
 const Dica = ({ active, payload, label, fmt }: { active?: boolean; payload?: { value: number; name: string }[]; label?: string; fmt: (v: number) => string }) =>
   active && payload?.length ? (
