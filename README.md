@@ -33,6 +33,9 @@ O **primeiro usuário** criado vira Adm principal. Os demais entram como visuali
 ### Produtos em excesso
 `produtos_excesso` guarda a lista e a onda de cada SKU (`ondas_excesso`). `painel_excesso(inicio, fim)` devolve a lista com o vendido no período, somando todos os canais, pela data da nota e com o mesmo `total` do painel de Vendas. Retirar um produto preenche `retirado_em`: ele sai da lista e dos totais, mas pode voltar.
 
+### Metas por canal
+`metas_canais` guarda a meta de cada canal por mês. `painel_metas(mes)` devolve meta, vendido e projeção, com o mesmo `total` do painel de Vendas; FULL conta na meta do Mercado Livre Customic e Amazon FBA na da Amazon. A projeção soma o vendido até o último dia completo com a média das últimas 4 semanas para cada dia da semana que falta. O dia do upload não entra na média, porque a planilha sobe de manhã. `salvar_metas_canais(mes, metas)` grava o mês inteiro.
+
 ### Campanhas
 Cada campanha é de um canal e tem período, produtos e descrição. Conta como venda da campanha o item que é produto dela, no canal e no período (data da nota), em pedido com o mínimo de peças da campanha (`min_pecas`; no compre 1 leve 3, use 3). O valor é o mesmo `total` do painel de Vendas, e o ticket médio é o vendido dividido pelos pedidos.
 
@@ -40,7 +43,7 @@ Cada campanha é de um canal e tem período, produtos e descrição. Conta como 
 
 ## Site (pasta `web/`)
 
-Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Reposição**, **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Metas** (meta do mês, quanto falta e projeção por canal), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Reposição**, **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
 
 ### Publicar na Vercel
 1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.
