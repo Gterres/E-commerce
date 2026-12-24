@@ -6,17 +6,17 @@ import { Cartao, Alternar } from "@/components/Cartao";
 import { useSessao } from "@/components/Sessao";
 import { intervalo, type Preset } from "@/lib/periodo";
 import { lerTexto } from "@/lib/parsers";
-import { csvCustos, lerCsvCustos, lerValor, mostrarValor, pendencias, semTaxas, TAXAS, type PainelLucro } from "@/lib/lucro";
+import { csvCustos, lerCsvCustos, lerValor, mostrarValor, outroFrete, pendencias, semTaxas, TAXAS, type PainelLucro } from "@/lib/lucro";
 import { moeda, numero, dataBR } from "@/lib/format";
 
 const LINHAS_INICIAIS = 100;
 const chaveTaxa = (canal: string, taxa: string) => `${canal}|${taxa}`;
 const margem = (lucro: number, venda: number) => (Number(venda) ? `${((Number(lucro) / Number(venda)) * 100).toFixed(1).replace(".", ",")}%` : "–");
 
-function Valor({ rotulo, valor, onChange, max }: { rotulo: string; valor: string; onChange: (v: string) => void; max?: number }) {
+function Valor({ rotulo, valor, onChange, max, opcional }: { rotulo: string; valor: string; onChange: (v: string) => void; max?: number; opcional?: boolean }) {
   const v = lerValor(valor);
   const invalido = v === undefined || (max !== undefined && v !== null && v > max);
-  return <input className="campo valor" inputMode="decimal" aria-label={rotulo} aria-invalid={invalido} placeholder="Falta" value={valor} onChange={(e) => onChange(e.target.value)} />;
+  return <input className="campo valor" inputMode="decimal" aria-label={rotulo} aria-invalid={invalido} placeholder={opcional ? "–" : "Falta"} value={valor} onChange={(e) => onChange(e.target.value)} />;
 }
 
 export default function Lucro() {
@@ -165,7 +165,7 @@ export default function Lucro() {
             <div className="cartao-sub">Canais com venda no período</div>
           </Cartao>
 
-          <Cartao classe="c12" expansivel={false} titulo="Por canal" sub="Use a média de cada canal. Se um custo não existe, digite 0; vazio conta como falta."
+          <Cartao classe="c12" expansivel={false} titulo="Por canal" sub="Use a média de cada canal. O frete pode ser em % ou por pedido. Se um custo não existe, digite 0; vazio conta como falta."
             acoes={nTaxas > 0 && <><button className="botao" disabled={gravando} onClick={() => setTaxas({})}>Descartar</button>
               <button className="botao primario" disabled={gravando} onClick={salvarTaxas}>Salvar taxas</button></>}>
             <div className="rolagem">
@@ -177,10 +177,11 @@ export default function Lucro() {
                     <td>{c.canal}<div className="cartao-sub">{numero(c.pedidos)} {Number(c.pedidos) === 1 ? "pedido" : "pedidos"}</div></td>
                     <td className="num">{moeda(c.faturamento)}</td>
                     {TAXAS.map((t) => {
-                      const k = chaveTaxa(c.canal, t.id);
+                      const k = chaveTaxa(c.canal, t.id), outro = outroFrete(t.id);
+                      const opcional = !!outro && (taxas[chaveTaxa(c.canal, outro)] ?? mostrarValor(c[outro])) !== "";
                       return <td key={t.id} className="num">{podeEditar
-                        ? <Valor rotulo={`${t.nome}, ${c.canal}`} valor={taxas[k] ?? mostrarValor(c[t.id])} max={t.id.endsWith("_pct") ? 100 : undefined} onChange={(v) => setTaxas((a) => ({ ...a, [k]: v }))} />
-                        : c[t.id] == null ? <span className="cartao-sub">falta</span> : mostrarValor(c[t.id])}</td>;
+                        ? <Valor rotulo={`${t.nome}, ${c.canal}`} valor={taxas[k] ?? mostrarValor(c[t.id])} max={t.id.endsWith("_pct") ? 100 : undefined} opcional={opcional} onChange={(v) => setTaxas((a) => ({ ...a, [k]: v }))} />
+                        : c[t.id] == null ? <span className="cartao-sub">{opcional ? "–" : "falta"}</span> : mostrarValor(c[t.id])}</td>;
                     })}
                     {c.resultado ? <>
                       <td className="num" style={{ fontWeight: 700 }} title={`Produto ${moeda(c.resultado.custo)} · Comissão e taxas ${moeda(c.resultado.comissao)} · Frete ${moeda(c.resultado.frete)} · Imposto ${moeda(c.resultado.imposto)} · Anúncios ${moeda(c.resultado.anuncios)}`}>{moeda(c.resultado.lucro)}</td>
