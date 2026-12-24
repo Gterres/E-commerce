@@ -33,6 +33,11 @@ O **primeiro usuário** criado vira Adm principal. Os demais entram como visuali
 ### Produtos em excesso
 `produtos_excesso` guarda a lista e a onda de cada SKU (`ondas_excesso`). `painel_excesso(inicio, fim)` devolve a lista com o vendido no período, somando todos os canais, pela data da nota e com o mesmo `total` do painel de Vendas. Retirar um produto preenche `retirado_em`: ele sai da lista e dos totais, mas pode voltar.
 
+### Curva ABC
+`classificar_abc(inicio, fim, criterio, canais)` ordena os produtos vendidos no período por faturamento ou por unidades: A são os que somam 80% (incluindo o que cruza os 80%), B vai até 95% e C é o resto. Sem `canais`, soma todos.
+
+`painel_abc` junta o saldo atual e a venda por dia. Dias de estoque = saldo ÷ média diária dos 90 dias até a data do estoque Bling, sem FULL e Amazon FBA, que saem de outro estoque. Essa média não muda com o período nem com o canal escolhidos na tela.
+
 ### Campanhas
 Cada campanha é de um canal e tem período, produtos e descrição. Conta como venda da campanha o item que é produto dela, no canal e no período (data da nota), em pedido com o mínimo de peças da campanha (`min_pecas`; no compre 1 leve 3, use 3). O valor é o mesmo `total` do painel de Vendas, e o ticket médio é o vendido dividido pelos pedidos.
 
@@ -40,7 +45,7 @@ Cada campanha é de um canal e tem período, produtos e descrição. Conta como 
 
 ## Site (pasta `web/`)
 
-Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Reposição**, **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
+Next.js 15 + Supabase. Telas: **Vendas** (painel com cartões interativos), **Campanhas** (por canal), **Preços** (histórico por SKU: últimas vendas, variação e unidades por preço), **Curva ABC** (classe de cada produto e dias de estoque), **Reposição**, **Excesso** (lista por onda e quanto vendeu), **Upload diário** (editor/admin) e **Usuários** (admin).
 
 ### Publicar na Vercel
 1. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório `Gterres/E-commerce`.

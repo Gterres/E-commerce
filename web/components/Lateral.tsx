@@ -8,6 +8,7 @@ const ITENS = [
   { href: "/painel", nome: "Vendas", ico: "▦", cor: "var(--azul)" },
   { href: "/campanhas", nome: "Campanhas", ico: "★", cor: "#5CC8D6" },
   { href: "/precos", nome: "Preços", ico: "$", cor: "var(--rosa)" },
+  { href: "/abc", nome: "Curva ABC", ico: "A", cor: "#B58CF0" },
   { href: "/reposicao", nome: "Reposição", ico: "↻", cor: "var(--verde)" },
   { href: "/excesso", nome: "Excesso", ico: "▤", cor: "#F0786A" },
   { href: "/upload", nome: "Upload diário", ico: "⇪", cor: "var(--laranja)", editor: true },

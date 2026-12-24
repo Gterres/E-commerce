@@ -5,20 +5,22 @@ import { moeda, numero, dataBR } from "@/lib/format";
 
 type Venda = { numero: number; serie: string; data_emissao: string; canal: string; uf: string | null; quantidade: number; total: number };
 
-/** Cada venda de um SKU no período, da mais recente para a mais antiga. */
-export function VendasDoProduto({ codigo, inicio, fim }: { codigo: string; inicio: string; fim: string }) {
+/** Cada venda de um SKU no período, da mais recente para a mais antiga. Sem `canais`, mostra todos. */
+export function VendasDoProduto({ codigo, inicio, fim, canais }: { codigo: string; inicio: string; fim: string; canais?: string[] | null }) {
   const [vendas, setVendas] = useState<Venda[] | null>(null);
   const [erro, setErro] = useState(false);
 
+  const chaveCanais = canais ? JSON.stringify(canais) : "";
   useEffect(() => {
     let vivo = true;
     setVendas(null); setErro(false);
-    supabase.from("vendas_itens").select("numero,serie,data_emissao,canal,uf,quantidade,total").eq("codigo", codigo)
-      .gte("data_emissao", inicio).lte("data_emissao", `${fim} 23:59:59.999`)
-      .order("data_emissao", { ascending: false }).order("numero", { ascending: false }).limit(1000)
+    let consulta = supabase.from("vendas_itens").select("numero,serie,data_emissao,canal,uf,quantidade,total").eq("codigo", codigo)
+      .gte("data_emissao", inicio).lte("data_emissao", `${fim} 23:59:59.999`);
+    if (chaveCanais) consulta = consulta.in("canal", JSON.parse(chaveCanais));
+    consulta.order("data_emissao", { ascending: false }).order("numero", { ascending: false }).limit(1000)
       .then(({ data, error }) => { if (!vivo) return; setErro(!!error); setVendas((data as Venda[]) || []); });
     return () => { vivo = false; };
-  }, [codigo, inicio, fim]);
+  }, [codigo, inicio, fim, chaveCanais]);
 
   if (erro) return <div role="alert" className="aviso erro">Não foi possível carregar as vendas. Tente de novo.</div>;
   if (!vendas) return <div className="vazio">Carregando…</div>;
