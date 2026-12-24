@@ -150,3 +150,7 @@ textarea.campo { resize: vertical; display: block; }
 .meta-linhas dt { color: var(--texto-suave); }
 .meta-linhas dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 .meta-linhas dd i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px; }
+
+/* ---------- Lucro ---------- */
+.campo.valor { width: 96px; padding: 8px 10px; font-size: 13px; text-align: right; }
+.campo.valor[aria-invalid="true"] { box-shadow: var(--neu-dentro), 0 0 0 2px #C2364F; }
